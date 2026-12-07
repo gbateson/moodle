@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_essay';
-$plugin->version   = 2026111100;
+$plugin->version   = 2026120700;
 
 $plugin->requires  = 2026100200;
 

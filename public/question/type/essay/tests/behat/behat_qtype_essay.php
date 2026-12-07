@@ -40,8 +40,7 @@ class behat_qtype_essay extends behat_base {
             ),
             new behat_component_named_selector(
                 'editor wordcount',
-                ["//label[contains(text(),%locator%)]/following-sibling::div//button[@class='tox-statusbar__wordcount']
-"]
+                ["//label[contains(text(),%locator%)]/following-sibling::div//button[@class='tox-statusbar__wordcount']"]
             ),
             new behat_component_named_selector(
                 'preview plaintext wordcount',

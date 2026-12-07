@@ -14,49 +14,143 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * A JavaScript module for the word count in essay question type using plain text format
+ * Live word count, and word limit warning, for responses to essay questions.
  *
+ * @module     qtype_essay/wordcount
  * @copyright  2026 Amanda Doughty <m.doughty@ucl.ac.uk>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {getString} from 'core/str';
+
 const SELECTORS = {
     WORD_COUNT: '[data-region="wordcount"]',
+    WORD_LIMIT_WARNING: '[data-region="wordlimitwarning"]',
 };
 
+/** How often to look for the editor instance, in milliseconds. */
+const EDITOR_POLL_INTERVAL = 500;
+
+/** How many times to look for the editor instance before giving up. */
+const EDITOR_POLL_ATTEMPTS = 20;
+
 /**
- * Count the words
+ * Count the words in some text, in the same way as count_words() in lib/moodlelib.php,
+ * so that the live count matches the count used to validate the response.
  *
- * @method countWords
- * @param {String} str
+ * @param {String} text The text, which may contain HTML.
+ * @returns {Number} The number of words.
  */
-const countWords = (str) => {
-    window.console.log(str);
-    if (typeof str !== 'string') {
+export const countWords = (text) => {
+    if (typeof text !== 'string' || text === '') {
         return 0;
     }
-
-    const doc = new DOMParser().parseFromString(
-        str.replace(/<\/?(p|div|br|li|h[1-6])\b[^>]*>/gi, ' '),
-        'text/html'
-    );
-    return doc.body.textContent.split(/\s+/).filter(Boolean).length;
+    // Add a space after close tags that are not obviously inline, and after <br>, as they separate words.
+    text = text.replace(/(<\/(?!(?:a|b|del|em|i|ins|s|small|span|strong|sub|sup|u)>)\w+>|<br>|<br\s*\/>)/g, '$1 ');
+    // Remove the HTML tags and decode HTML entities.
+    text = new DOMParser().parseFromString(text, 'text/html').body.textContent;
+    // Words are separated by Unicode separators, control characters, and em- or en- dashes.
+    return text.split(/[\p{Z}\p{Cc}—–]+/u).filter(Boolean).length;
 };
 
 /**
- * Set up the word count
+ * Get the warning to show if the number of words is outside the word limits.
  *
- * @method init
- * @param {Number} Id Unique identifier
+ * An empty response gets no warning, because it is treated as unanswered, not invalid.
+ *
+ * @param {Number} count The number of words.
+ * @param {Number} minWords The minimum number of words, or 0 if there is no minimum.
+ * @param {Number} maxWords The maximum number of words, or 0 if there is no maximum.
+ * @returns {Promise<String>} The warning, or an empty string.
  */
-export const init = (Id) => {
-    let wordcountwrapper = document.getElementById(Id);
-    let wordcount = wordcountwrapper.querySelector(SELECTORS.WORD_COUNT);
-    let textbox = wordcountwrapper.previousElementSibling;
-    let text = textbox.matches('textarea') ? textbox?.value : textbox?.innerHTML;
-    wordcount.innerText = countWords(text);
+const getWarning = async(count, minWords, maxWords) => {
+    if (count === 0) {
+        return '';
+    }
+    if (maxWords && count > maxWords) {
+        return getString('wordlimitover', 'qtype_essay', maxWords);
+    }
+    if (count < minWords) {
+        return getString('wordlimitunder', 'qtype_essay', minWords);
+    }
+    return '';
+};
 
-    textbox?.addEventListener('input', e => {
-        wordcount.innerText = countWords(e.target.value);
-    });
+/**
+ * Wait for the TinyMCE editor for a textarea to be ready.
+ *
+ * @param {String} textareaId The id of the textarea that the editor replaces.
+ * @returns {Promise<Object|null>} The editor, or null if the textarea does not use TinyMCE.
+ */
+const getTinyEditor = async(textareaId) => {
+    let getInstanceForElementId;
+    try {
+        ({getInstanceForElementId} = await import('editor_tiny/editor'));
+    } catch (error) {
+        // TinyMCE is not available, e.g. it has been disabled.
+        return null;
+    }
+    for (let attempt = 0; attempt < EDITOR_POLL_ATTEMPTS; attempt++) {
+        const editor = getInstanceForElementId(textareaId);
+        if (editor) {
+            return editor;
+        }
+        await new Promise(resolve => setTimeout(resolve, EDITOR_POLL_INTERVAL));
+    }
+    return null;
+};
+
+/**
+ * Set up the live word count and word limit warning for a response.
+ *
+ * @param {String} wrapperId The id of the element containing the word count and warning.
+ * @param {String} inputId The id of the textarea holding the response.
+ * @param {Number} minWords The minimum number of words, or 0 if there is no minimum.
+ * @param {Number} maxWords The maximum number of words, or 0 if there is no maximum.
+ * @param {Boolean} hasLimit Whether the word limits apply to this question.
+ */
+export const init = async(wrapperId, inputId, minWords, maxWords, hasLimit) => {
+    const wrapper = document.getElementById(wrapperId);
+    const textarea = document.getElementById(inputId);
+    if (!wrapper || !textarea) {
+        return;
+    }
+    const counter = wrapper.querySelector(SELECTORS.WORD_COUNT);
+    const warning = hasLimit ? wrapper.querySelector(SELECTORS.WORD_LIMIT_WARNING) : null;
+
+    // Each update waits for strings, so an update for an earlier change could finish after a later one.
+    // Only the latest update is shown.
+    let latestUpdate = 0;
+    const update = async(text) => {
+        const thisUpdate = ++latestUpdate;
+        const count = countWords(text);
+        const [countText, message] = await Promise.all([
+            counter ? getString(count === 1 ? 'wordcountone' : 'wordcountmany', 'qtype_essay', count) : '',
+            warning ? getWarning(count, minWords, maxWords) : '',
+        ]);
+        if (thisUpdate !== latestUpdate) {
+            return;
+        }
+        if (counter) {
+            counter.textContent = countText;
+        }
+        // Only change the warning when needed, so that screen readers do not announce it repeatedly.
+        if (warning && warning.textContent !== message) {
+            warning.textContent = message;
+        }
+    };
+
+    // A plain text response is typed straight into the textarea.
+    textarea.addEventListener('input', () => update(textarea.value));
+
+    // An HTML response is typed into an editor, which only copies the response to the textarea now and then.
+    if (textarea.closest('.qtype_essay_editor')) {
+        const editor = await getTinyEditor(inputId);
+        if (editor) {
+            editor.on('input change undo redo SetContent', () => update(editor.getContent()));
+        } else {
+            // Other editors update the textarea when they lose focus.
+            textarea.addEventListener('change', () => update(textarea.value));
+        }
+    }
 };

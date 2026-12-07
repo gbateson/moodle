@@ -24,14 +24,24 @@ Feature: Test word count in an Essay question with plain text input
       | Test questions   | essay | TF1  | First question  | 20          | plain            |
       | Test questions   | essay | TF2  | Second question | 20          | plain            |
       | Test questions   | essay | TF3  | Third question  | 20          | editorfilepicker |
+    And the following "questions" exist:
+      | questioncategory | qtype | name | questiontext    | defaultmark | responseformat | responserequired | minwordenabled | minwordlimit | maxwordenabled | maxwordlimit |
+      | Test questions   | essay | TF4  | Fourth question | 20          | plain          | 1                | 1              | 3            | 1              | 5            |
+      | Test questions   | essay | TF5  | Fifth question  | 20          | editor         | 1                | 1              | 0            | 1              | 5            |
     And the following "activities" exist:
       | activity | name   | intro              | course | idnumber | grade |
       | quiz     | Quiz 1 | Quiz 1 description | C1     | quiz1    | 20    |
+      | quiz     | Quiz 2 | Quiz 2 description | C1     | quiz2    | 20    |
     And quiz "Quiz 1" contains the following questions:
       | question | page |
       | TF1      | 1    |
       | TF2      | 1    |
       | TF3      | 1    |
+    And quiz "Quiz 2" contains the following questions:
+      | question | page |
+      | TF4      | 1    |
+      | TF5      | 1    |
+      | TF1      | 1    |
 
   Scenario: Essay question with Response format set to 'Plain text' shows word count during attempt
     Given I am on the "Quiz 1" "mod_quiz > View" page logged in as "student1"
@@ -59,3 +69,36 @@ Feature: Test word count in an Essay question with plain text input
     Then I should see "5" in the "Answer text Question 1" "qtype_essay > preview plaintext wordcount"
     And I should see "0" in the "Answer text Question 2" "qtype_essay > preview plaintext wordcount"
     And I should see "7" in the "Answer text Question 3" "qtype_essay > preview editor wordcount"
+
+  Scenario: Students see the word limits, and a warning as they type outside the limits
+    Given I am on the "Quiz 2" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    Then I should see "Word limit: 3 to 5 words" in the "Question 1" "question"
+    And I should see "Word limit: no more than 5 words" in the "Question 2" "question"
+    And I should not see "Word limit:" in the "Question 3" "question"
+    And I should see "0 words" in the "Question 1" "qtype_essay > plaintext wordcount"
+    And I should not see "Your response is" in the "Question 1" "question"
+    When I set the field "Answer text Question 1" to "One two"
+    Then I should see "2 words" in the "Question 1" "qtype_essay > plaintext wordcount"
+    And I should see "Your response is shorter than the minimum length of 3 words." in the "Question 1" "question"
+    When I set the field "Answer text Question 1" to "One two three"
+    Then I should see "3 words" in the "Question 1" "qtype_essay > plaintext wordcount"
+    And I should not see "Your response is" in the "Question 1" "question"
+    When I set the field "Answer text Question 1" to "One two three four five six"
+    Then I should see "6 words" in the "Question 1" "qtype_essay > plaintext wordcount"
+    And I should see "Your response is longer than the maximum length of 5 words." in the "Question 1" "question"
+    And I should not see "The word limit for this question is" in the "Question 1" "question"
+    When I set the field "Answer text Question 2" to "<p>One two three four five six</p>"
+    Then I should see "Your response is longer than the maximum length of 5 words." in the "Question 2" "question"
+    When I set the field "Answer text Question 2" to "<p>One two three</p>"
+    Then I should not see "Your response is" in the "Question 2" "question"
+
+  Scenario: The word limit warning is shown when returning to a question that is outside the limits
+    Given I am on the "Quiz 2" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer text Question 1" to "One two three four five six seven"
+    And I press "Finish attempt ..."
+    When I click on "1" "link" in the "quizsummaryofattempt" "table"
+    Then I should see "7 words" in the "Question 1" "qtype_essay > plaintext wordcount"
+    And I should see "Your response is longer than the maximum length of 5 words." in the "Question 1" "question"
+    And I should not see "The word limit for this question is" in the "Question 1" "question"

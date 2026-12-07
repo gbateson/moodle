@@ -504,6 +504,67 @@ final class question_test extends \advanced_testcase {
     }
 
     /**
+     * Test the word limit description and warning shown while a student is answering.
+     *
+     * @param int $responserequired whether an inline response is required.
+     * @param string $responseformat the response format.
+     * @param int|null $minwordlimit minimum word limit.
+     * @param int|null $maxwordlimit maximum word limit.
+     * @param bool $haslimit the expected result of has_word_limit().
+     * @param string $description the expected description of the limits.
+     * @param array $warnings the expected warning for each word count, keyed by count.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('word_limit_test_cases')]
+    public function test_word_limit(
+        int $responserequired,
+        string $responseformat,
+        ?int $minwordlimit,
+        ?int $maxwordlimit,
+        bool $haslimit,
+        string $description,
+        array $warnings
+    ): void {
+        $question = \test_question_maker::make_an_essay_question();
+        $question->responserequired = $responserequired;
+        $question->responseformat = $responseformat;
+        $question->minwordlimit = $minwordlimit;
+        $question->maxwordlimit = $maxwordlimit;
+
+        $this->assertSame($haslimit, $question->has_word_limit());
+        $this->assertSame($description, $question->get_word_limit_description());
+        foreach ($warnings as $count => $warning) {
+            $this->assertSame($warning, $question->get_word_limit_warning($count), "Word count: $count");
+        }
+    }
+
+    /**
+     * Data provider for test_word_limit.
+     *
+     * @return array the test cases.
+     */
+    public static function word_limit_test_cases(): array {
+        $under = get_string('wordlimitunder', 'qtype_essay', 10);
+        $over = get_string('wordlimitover', 'qtype_essay', 20);
+        return [
+            'No limit' =>
+                    [1, 'editor', null, null, false, '', [0 => '', 5 => '', 25 => '']],
+            'Response not required' =>
+                    [0, 'editor', 10, 20, false, '', [0 => '', 5 => '', 25 => '']],
+            'No inline response' =>
+                    [1, 'noinline', 10, 20, false, '', [0 => '', 5 => '', 25 => '']],
+            'min and max' =>
+                    [1, 'plain', 10, 20, true, get_string('wordlimitrange', 'qtype_essay', ['min' => 10, 'max' => 20]),
+                            [0 => '', 9 => $under, 10 => '', 20 => '', 21 => $over]],
+            'min only' =>
+                    [1, 'plain', 10, null, true, get_string('wordlimitmin', 'qtype_essay', 10),
+                            [0 => '', 9 => $under, 10 => '', 1000 => '']],
+            'max only' =>
+                    [1, 'editor', null, 20, true, get_string('wordlimitmax', 'qtype_essay', 20),
+                            [0 => '', 1 => '', 20 => '', 21 => $over]],
+        ];
+    }
+
+    /**
      * Create sample attachemnts and retun generated attachments.
      * @param int $numberofattachments
      * @return array
