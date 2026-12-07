@@ -289,6 +289,61 @@ class qtype_essay_question extends question_with_responses {
     }
 
     /**
+     * Whether a word limit applies to the inline response to this question.
+     *
+     * This matches the conditions under which {@see check_input_word_count()}
+     * marks a response as incomplete.
+     *
+     * @return bool
+     */
+    public function has_word_limit(): bool {
+        if (!$this->responserequired || $this->responseformat === 'noinline') {
+            return false;
+        }
+        return $this->minwordlimit || $this->maxwordlimit;
+    }
+
+    /**
+     * Get a description of the word limits that apply to the inline response, to show while answering.
+     *
+     * @return string The description, or an empty string if no word limit applies.
+     */
+    public function get_word_limit_description(): string {
+        if (!$this->has_word_limit()) {
+            return '';
+        }
+        if ($this->minwordlimit && $this->maxwordlimit) {
+            $a = ['min' => $this->minwordlimit, 'max' => $this->maxwordlimit];
+            return get_string('wordlimitrange', 'qtype_essay', $a);
+        }
+        if ($this->minwordlimit) {
+            return get_string('wordlimitmin', 'qtype_essay', $this->minwordlimit);
+        }
+        return get_string('wordlimitmax', 'qtype_essay', $this->maxwordlimit);
+    }
+
+    /**
+     * Get a warning to show while answering, if the response is outside the word limits.
+     *
+     * An empty response gets no warning, because it is treated as unanswered, not invalid.
+     *
+     * @param int $count The number of words in the response.
+     * @return string The warning, or an empty string if the response is within the limits.
+     */
+    public function get_word_limit_warning(int $count): string {
+        if (!$this->has_word_limit() || $count == 0) {
+            return '';
+        }
+        if ($this->maxwordlimit && $count > $this->maxwordlimit) {
+            return get_string('wordlimitover', 'qtype_essay', $this->maxwordlimit);
+        }
+        if ($count < $this->minwordlimit) {
+            return get_string('wordlimitunder', 'qtype_essay', $this->minwordlimit);
+        }
+        return '';
+    }
+
+    /**
      * If this question uses word counts, then return a display of the current
      * count, and whether it is within limit, for when the question is being reviewed.
      *
