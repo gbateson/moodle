@@ -108,8 +108,9 @@ const getTinyEditor = async(textareaId) => {
  * @param {Number} minWords The minimum number of words, or 0 if there is no minimum.
  * @param {Number} maxWords The maximum number of words, or 0 if there is no maximum.
  * @param {Boolean} hasLimit Whether the word limits apply to this question.
+ * @param {Boolean} useTiny Whether the response is typed into TinyMCE.
  */
-export const init = async(wrapperId, inputId, minWords, maxWords, hasLimit) => {
+export const init = async(wrapperId, inputId, minWords, maxWords, hasLimit, useTiny = false) => {
     const wrapper = document.getElementById(wrapperId);
     const textarea = document.getElementById(inputId);
     if (!wrapper || !textarea) {
@@ -140,17 +141,18 @@ export const init = async(wrapperId, inputId, minWords, maxWords, hasLimit) => {
         }
     };
 
-    // A plain text response is typed straight into the textarea.
+    // A plain text response, or an HTML response in the plain text area editor, is typed straight into the textarea.
     textarea.addEventListener('input', () => update(textarea.value));
 
-    // An HTML response is typed into an editor, which only copies the response to the textarea now and then.
-    if (textarea.closest('.qtype_essay_editor')) {
+    // Atto copies the response to the textarea, and triggers a change event, each time the student types.
+    // Other editors may only do so when they lose focus.
+    textarea.addEventListener('change', () => update(textarea.value));
+
+    // TinyMCE only copies the response to the textarea now and then, so follow the editor itself.
+    if (useTiny) {
         const editor = await getTinyEditor(inputId);
         if (editor) {
             editor.on('input change undo redo SetContent', () => update(editor.getContent()));
-        } else {
-            // Other editors update the textarea when they lose focus.
-            textarea.addEventListener('change', () => update(textarea.value));
         }
     }
 };

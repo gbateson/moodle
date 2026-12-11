@@ -43,6 +43,10 @@ class behat_qtype_essay extends behat_base {
                 ["//label[contains(text(),%locator%)]/following-sibling::div//button[@class='tox-statusbar__wordcount']"]
             ),
             new behat_component_named_selector(
+                'editor response wordcount',
+                ["//label[contains(text(),%locator%)]/following-sibling::div[1]//span[@data-region='wordcount']"]
+            ),
+            new behat_component_named_selector(
                 'preview plaintext wordcount',
                 ["//label[contains(text(),%locator%)]/following-sibling::div/span[@data-region='wordcount']"]
             ),

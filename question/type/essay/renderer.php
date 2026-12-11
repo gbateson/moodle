@@ -250,7 +250,8 @@ abstract class qtype_essay_format_renderer_base extends plugin_renderer_base {
      * @param string $inputid the id of the element holding the response.
      * @param string|null $response the current response.
      * @param bool $readonly whether the response is being displayed read-only.
-     * @param bool $showcount whether to show the count, e.g. false if the editor shows its own count.
+     * @param bool $showcount whether to show the count: false if the response is typed into TinyMCE,
+     *     which shows its own count.
      * @return string the HTML for the word count, or an empty string if there is nothing to show.
      */
     protected function wordcount(
@@ -308,6 +309,7 @@ abstract class qtype_essay_format_renderer_base extends plugin_renderer_base {
             (int) $question->minwordlimit,
             (int) $question->maxwordlimit,
             $haslimit,
+            !$showcount,
         ]);
 
         return html_writer::div($output, 'qtype_essay_wordcount', ['id' => $id]);
@@ -440,8 +442,8 @@ class qtype_essay_format_editor_renderer extends qtype_essay_format_renderer_bas
         $output .= html_writer::tag('div', html_writer::tag('textarea', s($response),
                 array('id' => $id, 'name' => $inputname, 'rows' => $lines, 'cols' => 60, 'class' => 'form-control')));
 
-        // The editor shows its own live word count, so only add the word limit warning (if any).
-        $output .= $this->wordcount($qa, $id, $response, false, false);
+        // TinyMCE shows its own live word count, so then only add the word limit warning (if any).
+        $output .= $this->wordcount($qa, $id, $response, false, !($editor instanceof \editor_tiny\editor));
 
         $output .= html_writer::start_tag('div');
         if (count($formats) == 1) {
