@@ -25,7 +25,8 @@ import {getString} from 'core/str';
 
 const SELECTORS = {
     WORD_COUNT: '[data-region="wordcount"]',
-    WORD_LIMIT_WARNING: '[data-region="wordlimitwarning"]',
+    WORD_LIMIT_MESSAGE: '[data-region="wordlimitmessage"]',
+    WORD_LIMIT_BOX: '.qtype_essay_wordlimitbox',
 };
 
 /** How often to look for the editor instance, in milliseconds. */
@@ -103,21 +104,22 @@ const getTinyEditor = async(textareaId) => {
 /**
  * Set up the live word count and word limit warning for a response.
  *
- * @param {String} wrapperId The id of the element containing the word count and warning.
+ * @param {String} countId The id of the element containing the word count, or '' if there is no count.
+ * @param {String} warningId The id of the element containing the word limit warning, or '' if there are no limits.
  * @param {String} inputId The id of the textarea holding the response.
  * @param {Number} minWords The minimum number of words, or 0 if there is no minimum.
  * @param {Number} maxWords The maximum number of words, or 0 if there is no maximum.
- * @param {Boolean} hasLimit Whether the word limits apply to this question.
  * @param {Boolean} useTiny Whether the response is typed into TinyMCE.
  */
-export const init = async(wrapperId, inputId, minWords, maxWords, hasLimit, useTiny = false) => {
-    const wrapper = document.getElementById(wrapperId);
+export const init = async(countId, warningId, inputId, minWords, maxWords, useTiny = false) => {
     const textarea = document.getElementById(inputId);
-    if (!wrapper || !textarea) {
+    if (!textarea) {
         return;
     }
-    const counter = wrapper.querySelector(SELECTORS.WORD_COUNT);
-    const warning = hasLimit ? wrapper.querySelector(SELECTORS.WORD_LIMIT_WARNING) : null;
+    const counter = countId ? document.getElementById(countId)?.querySelector(SELECTORS.WORD_COUNT) : null;
+    const warning = warningId ? document.getElementById(warningId) : null;
+    const warningBox = warning ? warning.querySelector(SELECTORS.WORD_LIMIT_BOX) : null;
+    const warningMessage = warning ? warning.querySelector(SELECTORS.WORD_LIMIT_MESSAGE) : null;
 
     // Each update waits for strings, so an update for an earlier change could finish after a later one.
     // Only the latest update is shown.
@@ -127,7 +129,7 @@ export const init = async(wrapperId, inputId, minWords, maxWords, hasLimit, useT
         const count = countWords(text);
         const [countText, message] = await Promise.all([
             counter ? getString(count === 1 ? 'wordcountone' : 'wordcountmany', 'qtype_essay', count) : '',
-            warning ? getWarning(count, minWords, maxWords) : '',
+            warningMessage ? getWarning(count, minWords, maxWords) : '',
         ]);
         if (thisUpdate !== latestUpdate) {
             return;
@@ -136,8 +138,10 @@ export const init = async(wrapperId, inputId, minWords, maxWords, hasLimit, useT
             counter.textContent = countText;
         }
         // Only change the warning when needed, so that screen readers do not announce it repeatedly.
-        if (warning && warning.textContent !== message) {
-            warning.textContent = message;
+        // The box is hidden when there is no warning, because an empty box would still show its background.
+        if (warningMessage && warningMessage.textContent !== message) {
+            warningMessage.textContent = message;
+            warningBox?.classList.toggle('d-none', message === '');
         }
     };
 

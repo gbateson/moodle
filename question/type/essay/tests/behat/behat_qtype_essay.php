@@ -36,7 +36,7 @@ class behat_qtype_essay extends behat_base {
         return [
             new behat_component_named_selector(
                 'plaintext wordcount',
-                ["//label[contains(text(),%locator%)]/following-sibling::div/span[@data-region='wordcount']"]
+                ["//label[contains(text(),%locator%)]/preceding-sibling::div/span[@data-region='wordcount']"]
             ),
             new behat_component_named_selector(
                 'editor wordcount',
@@ -44,15 +44,15 @@ class behat_qtype_essay extends behat_base {
             ),
             new behat_component_named_selector(
                 'editor response wordcount',
-                ["//label[contains(text(),%locator%)]/following-sibling::div[1]//span[@data-region='wordcount']"]
+                ["//label[contains(text(),%locator%)]/preceding-sibling::div/span[@data-region='wordcount']"]
             ),
             new behat_component_named_selector(
                 'preview plaintext wordcount',
-                ["//label[contains(text(),%locator%)]/following-sibling::div/span[@data-region='wordcount']"]
+                ["//label[contains(text(),%locator%)]/preceding-sibling::div/span[@data-region='wordcount']"]
             ),
             new behat_component_named_selector(
                 'preview editor wordcount',
-                ["//h4[contains(text(),%locator%)]/following-sibling::div/span[@data-region='wordcount']"]
+                ["//h4[contains(text(),%locator%)]/preceding-sibling::div/span[@data-region='wordcount']"]
             ),
         ];
     }

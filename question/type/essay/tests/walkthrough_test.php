@@ -724,7 +724,11 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_output(
                 $this->get_contains_question_text_expectation($q),
                 $this->get_contains_general_feedback_expectation($q));
-        $this->assertStringContainsString('Word count: 8, more than the limit of 7 words.',
+        // The review shows the word limit and count above the response, and a warning below it.
+        $this->assertStringContainsString(get_string('wordlimitrange', 'qtype_essay', ['min' => 3, 'max' => 7]),
                 $this->currentoutput);
+        $this->assertStringContainsString(get_string('wordcountmany', 'qtype_essay', 8), $this->currentoutput);
+        $this->assertStringContainsString(get_string('wordlimitover', 'qtype_essay', 7), $this->currentoutput);
+        $this->assertStringNotContainsString('Word count: 8, more than the limit of 7 words.', $this->currentoutput);
     }
 }

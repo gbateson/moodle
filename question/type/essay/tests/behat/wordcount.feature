@@ -77,21 +77,21 @@ Feature: Test word count in an Essay question with plain text input
     And I should see "Word limit: no more than 5 words" in the "Question 2" "question"
     And I should not see "Word limit:" in the "Question 3" "question"
     And I should see "0 words" in the "Question 1" "qtype_essay > plaintext wordcount"
-    And I should not see "Your response is" in the "Question 1" "question"
+    And I should not see "This response is" in the "Question 1" "question"
     When I set the field "Answer text Question 1" to "One two"
     Then I should see "2 words" in the "Question 1" "qtype_essay > plaintext wordcount"
-    And I should see "Your response is shorter than the minimum length of 3 words." in the "Question 1" "question"
+    And I should see "This response is shorter than the minimum length of 3 words." in the "Question 1" "question"
     When I set the field "Answer text Question 1" to "One two three"
     Then I should see "3 words" in the "Question 1" "qtype_essay > plaintext wordcount"
-    And I should not see "Your response is" in the "Question 1" "question"
+    And I should not see "This response is" in the "Question 1" "question"
     When I set the field "Answer text Question 1" to "One two three four five six"
     Then I should see "6 words" in the "Question 1" "qtype_essay > plaintext wordcount"
-    And I should see "Your response is longer than the maximum length of 5 words." in the "Question 1" "question"
+    And I should see "This response is longer than the maximum length of 5 words." in the "Question 1" "question"
     And I should not see "The word limit for this question is" in the "Question 1" "question"
     When I set the field "Answer text Question 2" to "<p>One two three four five six</p>"
-    Then I should see "Your response is longer than the maximum length of 5 words." in the "Question 2" "question"
+    Then I should see "This response is longer than the maximum length of 5 words." in the "Question 2" "question"
     When I set the field "Answer text Question 2" to "<p>One two three</p>"
-    Then I should not see "Your response is" in the "Question 2" "question"
+    Then I should not see "This response is" in the "Question 2" "question"
 
   Scenario: The word limit warning is shown when returning to a question that is outside the limits
     Given I am on the "Quiz 2" "mod_quiz > View" page logged in as "student1"
@@ -100,7 +100,7 @@ Feature: Test word count in an Essay question with plain text input
     And I press "Finish attempt ..."
     When I click on "1" "link" in the "quizsummaryofattempt" "table"
     Then I should see "7 words" in the "Question 1" "qtype_essay > plaintext wordcount"
-    And I should see "Your response is longer than the maximum length of 5 words." in the "Question 1" "question"
+    And I should see "This response is longer than the maximum length of 5 words." in the "Question 1" "question"
     And I should not see "The word limit for this question is" in the "Question 1" "question"
 
   @editor_atto
@@ -114,12 +114,12 @@ Feature: Test word count in an Essay question with plain text input
     When I click on ".editor_atto_content" "css_element" in the "Question 2" "question"
     And I type "One two three four five six"
     Then I should see "6 words" in the "Answer text Question 2" "qtype_essay > editor response wordcount"
-    And I should see "Your response is longer than the maximum length of 5 words." in the "Question 2" "question"
+    And I should see "This response is longer than the maximum length of 5 words." in the "Question 2" "question"
     When I press the backspace key
     And I press the backspace key
     And I press the backspace key
     Then I should see "5 words" in the "Answer text Question 2" "qtype_essay > editor response wordcount"
-    And I should not see "Your response is" in the "Question 2" "question"
+    And I should not see "This response is" in the "Question 2" "question"
 
   @editor_textarea
   Scenario: The word count and word limit warning are updated as students type in the plain text area editor
@@ -131,7 +131,22 @@ Feature: Test word count in an Essay question with plain text input
     And I should see "0 words" in the "Answer text Question 2" "qtype_essay > editor response wordcount"
     When I set the field "Answer text Question 2" to "<p>One two three four five six</p>"
     Then I should see "6 words" in the "Answer text Question 2" "qtype_essay > editor response wordcount"
-    And I should see "Your response is longer than the maximum length of 5 words." in the "Question 2" "question"
+    And I should see "This response is longer than the maximum length of 5 words." in the "Question 2" "question"
     When I set the field "Answer text Question 2" to "<p>One two three</p>"
     Then I should see "3 words" in the "Answer text Question 2" "qtype_essay > editor response wordcount"
-    And I should not see "Your response is" in the "Question 2" "question"
+    And I should not see "This response is" in the "Question 2" "question"
+
+  Scenario: The review page shows the word limits and the word count, and a warning only if the response is outside the limits
+    Given I am on the "Quiz 2" "mod_quiz > View" page logged in as "student1"
+    And I press "Attempt quiz"
+    And I set the field "Answer text Question 1" to "One two three four five six seven"
+    And I set the field "Answer text Question 2" to "<p>One two three</p>"
+    And I press "Finish attempt ..."
+    And I press "Submit all and finish"
+    When I click on "Submit all and finish" "button" in the "Submit all your answers and finish?" "dialogue"
+    Then I should see "Word limit: 3 to 5 words" in the "Question 1" "question"
+    And I should see "Word count: 7 words" in the "Question 1" "question"
+    And I should see "This response is longer than the maximum length of 5 words." in the "Question 1" "question"
+    And I should see "Word limit: no more than 5 words" in the "Question 2" "question"
+    And I should see "Word count: 3 words" in the "Question 2" "question"
+    And I should not see "This response is" in the "Question 2" "question"
