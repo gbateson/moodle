@@ -234,7 +234,7 @@ abstract class qtype_essay_format_renderer_base extends plugin_renderer_base {
     }
 
     /**
-     * Get the word limits and the word count to show above the response, in a box.
+     * Get the word count and the word limits to show below the response.
      *
      * While the student is answering, JavaScript keeps the count up to date (see word_limit_warning()).
      *
@@ -244,9 +244,9 @@ abstract class qtype_essay_format_renderer_base extends plugin_renderer_base {
      * @param int|null $format the format of the response, e.g. FORMAT_PLAIN.
      * @param bool $showcount whether to show the count: false if the response is typed into TinyMCE,
      *     which shows its own count.
-     * @return string the HTML for the box, or an empty string if there is nothing to show.
+     * @return string the HTML for the count and limits, or an empty string if there is nothing to show.
      */
-    protected function word_count(
+    protected function word_count_and_limits(
         question_attempt $qa,
         string $inputid,
         ?string $response,
@@ -255,17 +255,18 @@ abstract class qtype_essay_format_renderer_base extends plugin_renderer_base {
     ): string {
         /** @var qtype_essay_question $question */
         $question = $qa->get_question();
-        // Show any word limits, so that students see them before they start writing.
-        $output = html_writer::nonempty_tag('div', $question->get_word_limit_description(), ['class' => 'qtype_essay_wordlimit']);
+        $output = '';
         if ($showcount) {
             $count = count_words((string) $response, $format);
-            $output .= html_writer::div(html_writer::span($this->words_string($count), '', ['data-region' => 'wordcount']));
+            $label = html_writer::tag('strong', get_string('wordcountlabel', 'qtype_essay'));
+            $counter = html_writer::span($this->words_string($count), '', ['data-region' => 'wordcount']);
+            $output .= html_writer::div($label . ' ' . $counter);
         }
+        $output .= html_writer::nonempty_tag('div', $question->get_word_limit_description(), ['class' => 'qtype_essay_wordlimit']);
         if ($output === '') {
             return '';
         }
-        return html_writer::div($output, 'qtype_essay_wordcount alert alert-secondary py-1 px-2 mb-2',
-            ['id' => $inputid . '_wordcount']);
+        return html_writer::div($output, 'qtype_essay_wordcount mt-1', ['id' => $inputid . '_wordcount']);
     }
 
     /**
@@ -277,7 +278,7 @@ abstract class qtype_essay_format_renderer_base extends plugin_renderer_base {
      * @param string $inputid the id of the element holding the response.
      * @param string|null $response the current response.
      * @param int|null $format the format of the response, e.g. FORMAT_PLAIN.
-     * @param bool $showcount whether the word count is shown above the response (see word_count()).
+     * @param bool $showcount whether the word count is shown below the response (see word_count_and_limits()).
      * @return string the HTML for the warning, or an empty string if there are no word limits.
      */
     protected function word_limit_warning(
@@ -442,14 +443,19 @@ class qtype_essay_format_editor_renderer extends qtype_essay_format_renderer_bas
         $labelbyid = $qa->get_qt_field_name($name) . '_label';
 
         $responselabel = $this->displayoptions->add_question_identifier_to_label(get_string('answertext', 'qtype_essay'));
-        $output = $this->word_count($qa, $labelbyid, $step->get_qt_var($name), $step->get_qt_var($name . 'format'));
-        $output .= html_writer::tag('h4', $responselabel, ['id' => $labelbyid, 'class' => 'sr-only']);
+        $wordcount = $this->word_count_and_limits($qa, $labelbyid, $step->get_qt_var($name), $step->get_qt_var($name . 'format'));
+        $output = html_writer::tag('h4', $responselabel, ['id' => $labelbyid, 'class' => 'sr-only']);
         $output .= html_writer::tag('div', $this->prepare_response($name, $qa, $step, $context), [
             'role' => 'textbox',
             'aria-readonly' => 'true',
             'aria-labelledby' => $labelbyid,
+            'aria-describedby' => $wordcount === '' ? null : $labelbyid . '_wordcount',
             'class' => $this->class_name() . ' qtype_essay_response readonly',
+            'style' => 'min-height: ' . ($lines * 1.5) . 'em;',
         ]);
+        // Height $lines * 1.5 because that is a typical line-height on web pages.
+        // That seems to give results that look OK.
+        $output .= $wordcount;
 
         return $output;
     }
@@ -480,17 +486,24 @@ class qtype_essay_format_editor_renderer extends qtype_essay_format_renderer_bas
         $showcount = !($editor instanceof \editor_tiny\editor);
 
         $responselabel = $this->displayoptions->add_question_identifier_to_label(get_string('answertext', 'qtype_essay'));
-        $output = $this->word_count($qa, $id, $response, $responseformat, $showcount);
-        $output .= html_writer::tag('label', $responselabel, [
+        $wordcount = $this->word_count_and_limits($qa, $id, $response, $responseformat, $showcount);
+        $output = html_writer::tag('label', $responselabel, [
             'class' => 'sr-only',
             'for' => $id,
         ]);
         $output .= html_writer::start_tag('div', array('class' =>
                 $this->class_name() . ' qtype_essay_response'));
 
-        $output .= html_writer::tag('div', html_writer::tag('textarea', s($response),
-                array('id' => $id, 'name' => $inputname, 'rows' => $lines, 'cols' => 60, 'class' => 'form-control')));
+        $output .= html_writer::tag('div', html_writer::tag('textarea', s($response), [
+            'id' => $id,
+            'name' => $inputname,
+            'rows' => $lines,
+            'cols' => 60,
+            'class' => 'form-control',
+            'aria-describedby' => $wordcount === '' ? null : $id . '_wordcount',
+        ]));
 
+        $output .= $wordcount;
         $output .= $this->word_limit_warning($qa, $id, $response, $responseformat, $showcount);
 
         $output .= html_writer::start_tag('div', count($formats) == 1 ? [] : ['class' => 'mt-2']);
@@ -696,11 +709,14 @@ class qtype_essay_format_plain_renderer extends qtype_essay_format_renderer_base
         $id = $qa->get_qt_field_name($name) . '_id';
 
         $responselabel = $this->displayoptions->add_question_identifier_to_label(get_string('answertext', 'qtype_essay'));
-        $output = $this->word_count($qa, $id, $step->get_qt_var($name), FORMAT_PLAIN);
-        $output .= html_writer::tag('label', $responselabel, ['class' => 'sr-only', 'for' => $id]);
-        $output .= $this->textarea($step->get_qt_var($name), $lines, ['id' => $id, 'readonly' => 'readonly']);
-        // Make the textarea as tall as the response, rather than the number of lines expected.
-        $this->page->requires->js_call_amd('qtype_essay/readonlyresponse', 'init', [$id]);
+        $wordcount = $this->word_count_and_limits($qa, $id, $step->get_qt_var($name), FORMAT_PLAIN);
+        $output = html_writer::tag('label', $responselabel, ['class' => 'sr-only', 'for' => $id]);
+        $output .= $this->textarea($step->get_qt_var($name), $lines, [
+            'id' => $id,
+            'readonly' => 'readonly',
+            'aria-describedby' => $wordcount === '' ? null : $id . '_wordcount',
+        ]);
+        $output .= $wordcount;
         return $output;
     }
 
@@ -709,9 +725,14 @@ class qtype_essay_format_plain_renderer extends qtype_essay_format_renderer_base
         $id = $inputname . '_id';
 
         $responselabel = $this->displayoptions->add_question_identifier_to_label(get_string('answertext', 'qtype_essay'));
-        $output = $this->word_count($qa, $id, $step->get_qt_var($name), FORMAT_PLAIN);
-        $output .= html_writer::tag('label', $responselabel, ['class' => 'sr-only', 'for' => $id]);
-        $output .= $this->textarea($step->get_qt_var($name), $lines, ['name' => $inputname, 'id' => $id]);
+        $wordcount = $this->word_count_and_limits($qa, $id, $step->get_qt_var($name), FORMAT_PLAIN);
+        $output = html_writer::tag('label', $responselabel, ['class' => 'sr-only', 'for' => $id]);
+        $output .= $this->textarea($step->get_qt_var($name), $lines, [
+            'name' => $inputname,
+            'id' => $id,
+            'aria-describedby' => $wordcount === '' ? null : $id . '_wordcount',
+        ]);
+        $output .= $wordcount;
         $output .= $this->word_limit_warning($qa, $id, $step->get_qt_var($name), FORMAT_PLAIN);
         $output .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => $inputname . 'format', 'value' => FORMAT_PLAIN]);
 

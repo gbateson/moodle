@@ -20,14 +20,6 @@
     background-color: white;
 }
 
-.que.essay div.qtype_essay_response.readonly {
-    padding-bottom: 1rem;
-}
-
-.que.essay .qtype_essay_wordcount {
-    display: inline-block;
-}
-
 .que.essay div.qtype_essay_response textarea {
     width: 100%;
 }

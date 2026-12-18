@@ -666,9 +666,11 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_contains_question_text_expectation($q),
                 $this->get_contains_validation_error_expectation(),
                 $this->get_does_not_contain_feedback_expectation());
-        $this->assertStringContainsString(get_string('wordlimitunder', 'qtype_essay', 3), $this->currentoutput);
-        $longerror = get_string('minwordlimitboundary', 'qtype_essay', ['limit' => 3, 'count' => 2]);
-        $this->assertStringNotContainsString($longerror, $this->currentoutput);
+        $this->assertStringContainsString('This response is shorter than the minimum required length of 3 words.',
+                $this->currentoutput);
+        $this->assertStringNotContainsString('This question requires a response of at least 3 words and you are ' .
+                'attempting to submit 2 words. Please expand your response and try again.',
+                $this->currentoutput);
 
         // Save a response that is just long enough.
         $this->process_submission(['answer' => '<p>One two three.</p>', 'answerformat' => FORMAT_HTML]);
@@ -710,9 +712,11 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_contains_question_text_expectation($q),
                 $this->get_contains_validation_error_expectation(),
                 $this->get_does_not_contain_feedback_expectation());
-        $this->assertStringContainsString(get_string('wordlimitover', 'qtype_essay', 7), $this->currentoutput);
-        $longerror = get_string('maxwordlimitboundary', 'qtype_essay', ['limit' => 7, 'count' => 8]);
-        $this->assertStringNotContainsString($longerror, $this->currentoutput);
+        $this->assertStringContainsString('This response is longer than the maximum allowed length of 7 words.',
+                $this->currentoutput);
+        $this->assertStringNotContainsString('The word limit for this question is 7 words and you are ' .
+                'attempting to submit 8 words. Please shorten your response and try again.',
+                $this->currentoutput);
 
         // Now submit all and finish.
         $this->finish();
@@ -724,11 +728,13 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_output(
                 $this->get_contains_question_text_expectation($q),
                 $this->get_contains_general_feedback_expectation($q));
-        // The review shows the word limit and count above the response, and a warning below it.
-        $this->assertStringContainsString(get_string('wordlimitrange', 'qtype_essay', ['min' => 3, 'max' => 7]),
+        // The review shows the word count, the word limits and a warning below the response.
+        $this->assertStringContainsString('Word count should be at least 3 words and no more than 7 words.',
                 $this->currentoutput);
-        $this->assertStringContainsString(get_string('wordcountmany', 'qtype_essay', 8), $this->currentoutput);
-        $this->assertStringContainsString(get_string('wordlimitover', 'qtype_essay', 7), $this->currentoutput);
+        $this->assertMatchesRegularExpression('~<strong>Word count:</strong> <span[^>]*>8 words</span>~',
+                $this->currentoutput);
+        $this->assertStringContainsString('This response is longer than the maximum allowed length of 7 words.',
+                $this->currentoutput);
         $this->assertStringNotContainsString('Word count: 8, more than the limit of 7 words.', $this->currentoutput);
     }
 }

@@ -84,15 +84,16 @@ const getWarning = async(count, minWords, maxWords) => {
  * @returns {Promise<Object|null>} The editor, or null if the textarea does not use TinyMCE.
  */
 const getTinyEditor = async(textareaId) => {
-    let getInstanceForElementId;
+    let tiny;
     try {
-        ({getInstanceForElementId} = await import('editor_tiny/editor'));
+        tiny = await import('editor_tiny/editor');
     } catch (error) {
         // TinyMCE is not available, e.g. it has been disabled.
         return null;
     }
+
     for (let attempt = 0; attempt < EDITOR_POLL_ATTEMPTS; attempt++) {
-        const editor = getInstanceForElementId(textareaId);
+        const editor = tiny.getInstanceForElementId(textareaId);
         if (editor) {
             return editor;
         }
@@ -148,8 +149,8 @@ export const init = async(countId, warningId, inputId, minWords, maxWords, useTi
     // A plain text response, or an HTML response in the plain text area editor, is typed straight into the textarea.
     textarea.addEventListener('input', () => update(textarea.value));
 
-    // Atto copies the response to the textarea, and triggers a change event, each time the student types.
-    // Other editors may only do so when they lose focus.
+    // Some other editors copy the response to the textarea, and trigger a change event,
+    // either as the student types or when the editor loses focus.
     textarea.addEventListener('change', () => update(textarea.value));
 
     // TinyMCE only copies the response to the textarea now and then, so follow the editor itself.

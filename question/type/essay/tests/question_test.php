@@ -543,8 +543,8 @@ final class question_test extends \advanced_testcase {
      * @return array the test cases.
      */
     public static function word_limit_test_cases(): array {
-        $under = get_string('wordlimitunder', 'qtype_essay', 10);
-        $over = get_string('wordlimitover', 'qtype_essay', 20);
+        $under = 'This response is shorter than the minimum required length of 10 words.';
+        $over = 'This response is longer than the maximum allowed length of 20 words.';
         return [
             'No limit' =>
                     [1, 'editor', null, null, false, '', [0 => '', 5 => '', 25 => '']],
@@ -553,13 +553,13 @@ final class question_test extends \advanced_testcase {
             'No inline response' =>
                     [1, 'noinline', 10, 20, false, '', [0 => '', 5 => '', 25 => '']],
             'min and max' =>
-                    [1, 'plain', 10, 20, true, get_string('wordlimitrange', 'qtype_essay', ['min' => 10, 'max' => 20]),
+                    [1, 'plain', 10, 20, true, 'Word count should be at least 10 words and no more than 20 words.',
                             [0 => '', 9 => $under, 10 => '', 20 => '', 21 => $over]],
             'min only' =>
-                    [1, 'plain', 10, null, true, get_string('wordlimitmin', 'qtype_essay', 10),
+                    [1, 'plain', 10, null, true, 'Word count should be at least 10 words.',
                             [0 => '', 9 => $under, 10 => '', 1000 => '']],
             'max only' =>
-                    [1, 'editor', null, 20, true, get_string('wordlimitmax', 'qtype_essay', 20),
+                    [1, 'editor', null, 20, true, 'Word count should be no more than 20 words.',
                             [0 => '', 1 => '', 20 => '', 21 => $over]],
         ];
     }
