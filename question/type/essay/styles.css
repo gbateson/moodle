@@ -27,3 +27,9 @@
 .que.essay .ablock .filemanager .fp-restrictions {
     margin-top: 1em;
 }
+
+/* Not the d-inline-flex class, because it would stop d-none from hiding the box. */
+.que.essay .qtype_essay_wordlimitbox {
+    display: inline-flex;
+    align-items: center;
+}

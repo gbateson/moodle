@@ -26,12 +26,12 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 
 
 /**
- * Unit tests for the matching question definition class.
+ * Unit tests for the essay question definition class.
  *
- * @package qtype_essay
- * @copyright  2009 The Open University
- * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \qtype_essay_question
+ * @package   qtype_essay
+ * @copyright 2009 The Open University
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers    \qtype_essay_question
  */
 final class question_test extends \advanced_testcase {
     public function test_get_question_summary(): void {
@@ -402,6 +402,21 @@ final class question_test extends \advanced_testcase {
     }
 
     /**
+     * Test that a less-than symbol attached to a word ('<1.') in plain text
+     * is handled correctly and doesn't trigger HTML validation errors.
+     */
+    public function test_get_validation_error_plain_text_with_html_chars(): void {
+        $question = \test_question_maker::make_an_essay_question();
+        $question->responseformat = 'plain';
+        $question->responserequired = 1;
+        $question->minwordlimit = 2;
+        $question->maxwordlimit = 2;
+
+        $response = ['answer' => 'x <1.', 'answerformat' => FORMAT_PLAIN];
+        $this->assertEquals('', $question->get_validation_error($response));
+    }
+
+    /**
      * Data provider for get_validation_error test.
      *
      * @return array the test cases.
@@ -438,6 +453,31 @@ final class question_test extends \advanced_testcase {
     }
 
     /**
+     * Test word count calculation when input contains less-than symbols.
+     *
+     * Verifies that words with leading less-than symbols (like '<1.' or '<adjacent')
+     * are counted correctly and don't affect word boundary detection.
+     */
+    public function test_get_word_count_message_for_review_plain_text_with_html_chars(): void {
+        $question = \test_question_maker::make_an_essay_question();
+        $question->responseformat = 'plain';
+        $question->responserequired = 1;
+        $question->minwordlimit = 2;
+        $question->maxwordlimit = 2;
+
+        $expected = 'Word count: 2';
+        $response = ['answer' => 'x <1.', 'answerformat' => FORMAT_PLAIN];
+        $this->assertEquals($expected, $question->get_word_count_message_for_review($response));
+
+        $expected = 'Word count: 8, more than the limit of 2 words.';
+        $response = [
+            'answer' => 'What about an <adjacent to the following word?',
+            'answerformat' => FORMAT_PLAIN,
+        ];
+        $this->assertEquals($expected, $question->get_word_count_message_for_review($response));
+    }
+
+    /**
      * Data provider for test_get_word_count_message_for_review.
      *
      * @return array the test cases.
@@ -460,6 +500,67 @@ final class question_test extends \advanced_testcase {
                     [null, 14, get_string('wordcount', 'qtype_essay', 14)],
             'max only, answer too short' =>
                     [null, 13, get_string('wordcounttoomuch', 'qtype_essay', ['count' => 14, 'limit' => 13])],
+        ];
+    }
+
+    /**
+     * Test the word limit description and warning shown while a student is answering.
+     *
+     * @dataProvider word_limit_test_cases
+     * @param int $responserequired whether an inline response is required.
+     * @param string $responseformat the response format.
+     * @param int|null $minwordlimit minimum word limit.
+     * @param int|null $maxwordlimit maximum word limit.
+     * @param bool $haslimit the expected result of has_word_limit().
+     * @param string $description the expected description of the limits.
+     * @param array $warnings the expected warning for each word count, keyed by count.
+     */
+    public function test_word_limit(
+        int $responserequired,
+        string $responseformat,
+        ?int $minwordlimit,
+        ?int $maxwordlimit,
+        bool $haslimit,
+        string $description,
+        array $warnings
+    ): void {
+        $question = \test_question_maker::make_an_essay_question();
+        $question->responserequired = $responserequired;
+        $question->responseformat = $responseformat;
+        $question->minwordlimit = $minwordlimit;
+        $question->maxwordlimit = $maxwordlimit;
+
+        $this->assertSame($haslimit, $question->has_word_limit());
+        $this->assertSame($description, $question->get_word_limit_description());
+        foreach ($warnings as $count => $warning) {
+            $this->assertSame($warning, $question->get_word_limit_warning($count), "Word count: $count");
+        }
+    }
+
+    /**
+     * Data provider for test_word_limit.
+     *
+     * @return array the test cases.
+     */
+    public static function word_limit_test_cases(): array {
+        $under = 'This response is shorter than the minimum required length of 10 words.';
+        $over = 'This response is longer than the maximum allowed length of 20 words.';
+        return [
+            'No limit' =>
+                    [1, 'editor', null, null, false, '', [0 => '', 5 => '', 25 => '']],
+            'Response not required' =>
+                    [0, 'editor', 10, 20, false, '', [0 => '', 5 => '', 25 => '']],
+            'No inline response' =>
+                    [1, 'noinline', 10, 20, false, '', [0 => '', 5 => '', 25 => '']],
+            'min and max' =>
+                    [1, 'plain', 10, 20, true, 'Word count should be at least 10 words and no more than 20 words.',
+                            [0 => '', 9 => $under, 10 => '', 20 => '', 21 => $over]],
+            'min only' =>
+                    [1, 'plain', 10, null, true, 'Word count should be at least 10 words.',
+                            [0 => '', 9 => $under, 10 => '', 1000 => '']],
+            'max only' =>
+                    [1, 'editor', null, 20, true, 'Word count should be no more than 20 words.',
+                            [0 => '', 1 => '', 20 => '', 21 => $over]],
         ];
     }
 
